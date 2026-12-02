@@ -26,9 +26,9 @@ Built on Windows (no Mac needed) via GitHub Actions macOS runners. Install with
 
 This repo contains only the diff (the upstream is tens of thousands of files):
 
-- `patches/mod-gifts.patch` — changes to 9 upstream files, written against `UPSTREAM_REF`
+- `patches/mod-gifts.patch` — changes to 16 upstream files, written against `UPSTREAM_REF`
   (release-13.2, commit `24638bc…`), applies with no fuzz.
-- `newfiles/` — 7 new files (codec module + tests, resolver, profile store, picker screen).
+- `newfiles/` — 10 new files (codec module + tests, resolver, appearance/profile stores, picker + appearance menu screens).
 - `scripts/apply_mods.sh` — applies the patch, copies the new files.
 - `scripts/resign_profiles.py` — the bundled fake-codesigning profiles expired 2026-10-30;
   Bazel refuses expired profiles, so this bumps expiry to 2036 and re-signs them with the
@@ -69,6 +69,11 @@ not work on a free-account signing (expected). A paid developer account ($99/yr)
 - **Patch fails to apply** — upstream moved; re-pin `UPSTREAM_REF` and regenerate the patch.
 - **Gift message shows as plain text on the other side** — the receiver's app has not loaded
   the gift catalog yet (open the gift store once), or the receiver runs a stock client.
+- **App launches to a black screen (or an "Error 2" alert)** — the branded `CFBundleIdentifier`
+  does not match the App Group entitlement in the signing profile, so
+  `containerURL(forSecurityApplicationGroupIdentifier:)` returns nil and the app aborts before
+  building its database. The `AppDelegate.swift` hunk in `mod-gifts.patch` adds an app-private
+  fallback path for exactly this case; if you rebrand, keep that hunk.
 
 ## License
 

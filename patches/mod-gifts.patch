@@ -380,6 +380,33 @@
          if let sharedContext = self.context.sharedContext as? SharedAccountContextImpl {
              chatListController.tabBarItem.badgeValue = sharedContext.switchingData.chatListBadge
              chatListController.tabBarItem.accessibilityValue = sharedContext.switchingData.chatListBadgeAccessibilityValue
+--- a/submodules/TelegramUI/Sources/AppDelegate.swift
++++ b/submodules/TelegramUI/Sources/AppDelegate.swift
+@@ -568,7 +568,23 @@
+         try! PasscodeEnvironment.shared.configure(PasscodeConfiguration(appGroupIdentifier: appGroupName, processRole: .mainApp, biometricKeychainService: walletBiometricKeychainService), privateAccessGroup: {
+             BuildConfig.keychainAccessGroup(baseAppBundleId: baseAppBundleId)
+         })
+-        let maybeAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName)
++        // Sideloaded builds (free Apple ID, and any bundle id Sideloadly reassigns) are not issued
++        // the App Group entitlement, so containerURL(...) returns nil. The stock code below then
++        // hits its "Error 2" guard and never builds the account database, which on device looks
++        // like a black screen. Fall back to an app-private directory: the App Group only exists to
++        // share data with extensions, and this build ships without them. A dedicated subdirectory
++        // keeps performAppGroupUpgrades (which deletes every sibling top-level directory except
++        // telegram-data/Library) away from unrelated Application Support content.
++        let maybeAppGroupUrl: URL?
++        if let sharedAppGroupUrl = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupName) {
++            maybeAppGroupUrl = sharedAppGroupUrl
++        } else if let appSupportUrl = try? FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true) {
++            let fallbackUrl = appSupportUrl.appendingPathComponent("larpgram-mod-data", isDirectory: true)
++            try? FileManager.default.createDirectory(at: fallbackUrl, withIntermediateDirectories: true, attributes: nil)
++            maybeAppGroupUrl = fallbackUrl
++        } else {
++            maybeAppGroupUrl = nil
++        }
+         
+         let buildConfig = BuildConfig(baseAppBundleId: baseAppBundleId)
+         self.buildConfig = buildConfig
 --- a/submodules/TabBarUI/Sources/TabBarController.swift
 +++ b/submodules/TabBarUI/Sources/TabBarController.swift
 @@ -186,10 +186,18 @@
